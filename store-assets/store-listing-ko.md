@@ -11,7 +11,7 @@
 공식 정보 출처
 - 한국부동산원 청약홈 분양 공고 공개 데이터 — https://www.data.go.kr/data/15098547/openapi.do
 - LH 분양·임대 공고 공개 데이터 — https://www.data.go.kr/data/15058530/openapi.do
-- SH 서울주택도시개발공사 공고 — https://www.i-sh.co.kr/app/lay2/S1T252C253/contents.do
+- SH 공공분양 공고(서울시 주거포털) — https://housing.seoul.go.kr/site/main/sh/publicSale/list
 
 분양한눈은 새 아파트와 오피스텔의 공식 분양 공고를 한곳에서 탐색하고 비교하는 서비스입니다.
 
