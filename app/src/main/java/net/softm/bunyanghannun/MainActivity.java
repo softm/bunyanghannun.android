@@ -13,6 +13,7 @@ import android.os.Message;
 import android.view.View;
 import android.webkit.CookieManager;
 import android.webkit.WebChromeClient;
+import android.webkit.GeolocationPermissions;
 import android.webkit.WebResourceError;
 import android.webkit.WebResourceRequest;
 import android.webkit.WebResourceResponse;
@@ -61,6 +62,25 @@ public final class MainActivity extends ComponentActivity {
     private HannunInAppUpdateManager appUpdater;
     private HannunInAppReviewManager appReviewer;
     private String pendingDocumentText;
+    private GeolocationPermissions.Callback locationCallback;
+    private String locationOrigin;
+    private boolean requestingLocation;
+    private final ActivityResultLauncher<String> locationLauncher =
+        registerForActivityResult(new ActivityResultContracts.RequestPermission(), granted -> {
+            requestingLocation = false;
+            finishLocationRequest(granted);
+        });
+
+    private void finishLocationRequest(boolean allow) {
+        GeolocationPermissions.Callback callback = locationCallback;
+        String origin = locationOrigin;
+        locationCallback = null;
+        locationOrigin = null;
+        if (callback != null) {
+            callback.invoke(origin, allow && isTrustedPage(webView.getUrl())
+                && isTrustedOrigin(Uri.parse(origin)), false);
+        }
+    }
 
     private final ActivityResultLauncher<String> notificationPermissionLauncher =
         registerForActivityResult(new ActivityResultContracts.RequestPermission(), granted -> {
@@ -119,6 +139,7 @@ public final class MainActivity extends ComponentActivity {
         WebSettings settings = webView.getSettings();
         settings.setJavaScriptEnabled(true);
         settings.setDomStorageEnabled(true);
+        settings.setGeolocationEnabled(true);
         settings.setDatabaseEnabled(true);
         settings.setAllowFileAccess(false);
         settings.setAllowContentAccess(false);
@@ -135,6 +156,7 @@ public final class MainActivity extends ComponentActivity {
 
         webView.setWebViewClient(new WebViewClient() {
             @Override public void onPageStarted(WebView view, String url, Bitmap favicon) {
+                finishLocationRequest(false);
                 mainFrameFailed = false;
                 offlinePanel.setVisibility(View.GONE);
                 if (!firstContentShown) {
@@ -170,6 +192,30 @@ public final class MainActivity extends ComponentActivity {
         });
 
         webView.setWebChromeClient(new WebChromeClient() {
+            @Override public void onGeolocationPermissionsShowPrompt(
+                String origin, GeolocationPermissions.Callback callback
+            ) {
+                if (origin == null || !isTrustedOrigin(Uri.parse(origin))
+                    || !isTrustedPage(webView.getUrl()) || requestingLocation) {
+                    callback.invoke(origin, false, false);
+                    return;
+                }
+                locationOrigin = origin;
+                locationCallback = callback;
+                if (ContextCompat.checkSelfPermission(MainActivity.this,
+                        Manifest.permission.ACCESS_COARSE_LOCATION) == PackageManager.PERMISSION_GRANTED) {
+                    finishLocationRequest(true);
+                } else {
+                    requestingLocation = true;
+                    locationLauncher.launch(Manifest.permission.ACCESS_COARSE_LOCATION);
+                }
+            }
+
+            @Override public void onGeolocationPermissionsHidePrompt() {
+                locationCallback = null;
+                locationOrigin = null;
+            }
+
             @Override public void onProgressChanged(WebView view, int newProgress) {
                 progress.setProgress(newProgress);
                 progress.setVisibility(newProgress >= 100 ? View.GONE : View.VISIBLE);
@@ -370,6 +416,7 @@ public final class MainActivity extends ComponentActivity {
     }
 
     @Override protected void onDestroy() {
+        finishLocationRequest(false);
         appReviewer.destroy();
         appUpdater.destroy();
         if (ads != null) ads.destroy();
